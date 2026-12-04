@@ -1,0 +1,53 @@
+using System.Net;
+using System.Text.Json;
+
+namespace Contoso.Web.Services;
+
+public sealed class CatalogClient(HttpClient http)
+{
+    public const int PageSize = 12;
+
+    public async Task<ProductPage> GetProductsAsync(int pageNumber, CancellationToken cancellationToken)
+    {
+        var skip = checked((pageNumber - 1) * PageSize);
+        var page = await http.GetFromJsonAsync<ProductPage>(
+            $"umbraco/delivery/api/v2/content?filter=contentType:product&sort=name:asc&skip={skip}&take={PageSize}",
+            cancellationToken) ?? throw new JsonException("The CMS returned an empty catalog response.");
+        if (page.Total < 0 || page.Items is null || page.Items.Any(product => !HasProductDetails(product)))
+        {
+            throw new JsonException("The CMS returned an invalid catalog response.");
+        }
+
+        return page;
+    }
+
+    public async Task<Product?> GetProductAsync(Guid id, CancellationToken cancellationToken)
+    {
+        using var response = await http.GetAsync($"umbraco/delivery/api/v2/content/item/{id}", cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+        var product = await response.Content.ReadFromJsonAsync<Product>(cancellationToken)
+            ?? throw new JsonException("The CMS returned an empty product response.");
+        if (product.ContentType != "product")
+        {
+            return null;
+        }
+
+        return HasProductDetails(product) ? product : throw new JsonException("The CMS returned invalid product details.");
+    }
+
+    private static bool HasProductDetails(Product? product) => product is { Properties: not null, ContentType: "product" }
+        && product.Id != Guid.Empty
+        && !string.IsNullOrWhiteSpace(product.Properties.ProductName)
+        && !string.IsNullOrWhiteSpace(product.Properties.Sku);
+}
+
+public sealed record ProductPage(int Total, List<Product> Items);
+
+public sealed record Product(Guid Id, string ContentType, ProductProperties Properties);
+
+public sealed record ProductProperties(string ProductName, string Sku, string? Description, decimal Price, string? Category);

@@ -1,0 +1,42 @@
+@page "/products/{id:guid}"
+@model Contoso.Web.Pages.Products.DetailsModel
+@{
+    ViewData["Title"] = Model.Product?.Properties.ProductName ?? "Product unavailable";
+}
+
+<a class="back-link" asp-page="/Index">Back to the catalog</a>
+@if (Model.CmsUnavailable)
+{
+    <section class="notice" role="alert">
+        <h1>This product is temporarily unavailable</h1>
+        <p>We couldn't reach our product catalog. Please try again shortly.</p>
+        <a class="button" href="@Request.Path">Try again</a>
+    </section>
+}
+else if (Model.Product is not { } product)
+{
+    <section class="notice">
+        <h1>Product not found</h1>
+        <p>This product isn't available in our published catalog.</p>
+    </section>
+}
+else
+{
+    <article class="product-detail" data-product-id="@product.Id">
+        <div>
+            <p class="eyebrow">@product.Properties.Category</p>
+            <h1>@product.Properties.ProductName</h1>
+            <p class="lede product-description">@product.Properties.Description</p>
+        </div>
+        <aside class="product-summary" aria-label="Product information">
+            <p class="price">@product.Properties.Price.ToString("C", CultureInfo.GetCultureInfo("en-US")) <span class="currency">USD</span></p>
+            <dl>
+                <dt>SKU</dt>
+                <dd>@product.Properties.Sku</dd>
+                <dt>Category</dt>
+                <dd>@product.Properties.Category</dd>
+            </dl>
+            <p class="muted">Browse our sample catalog. Online ordering isn't available.</p>
+        </aside>
+    </article>
+}
