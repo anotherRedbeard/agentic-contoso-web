@@ -13,17 +13,26 @@ calls Umbraco's published Content Delivery API on the server and renders a
 product catalog and product details. No React, npm, database, Docker, editorial
 login, or API key is needed for the website.
 
+## Fork and AI-assisted setup
+
+Follow [the onboarding entry point](docs/ONBOARDING.md) for your two forks.
+Run locally first; optional Azure hosting is bootstrapped from the **CMS fork**
+into your own isolated environment. Never copy upstream Azure identifiers or
+credentials. `AGENTS.md`, `CLAUDE.md` and `.github/copilot-instructions.md`
+give Copilot/Claude Code the same setup and safety guidance.
+
 ## Companion repositories
 
 | Repository | Responsibility |
 | --- | --- |
 | `agentic-contoso-web` (this repository) | Public-facing outdoor-gear catalog and support experience |
 | [agentic-contoso-cms](../agentic-contoso-cms/README.md) | Umbraco editorial application, content models, publication rules, and content API |
-| `agentic-contoso-infra` (planned) | Shared Azure Bicep infrastructure for independently deployed environments |
-| [agentic-engineering-workshop](../agentic-engineering-workshop/README.md) | Delivery agenda, exercises, measurement approach, and customer-adaptation guidance |
+| CMS fork's `infra/` directory | Shared Azure Bicep for both apps; one isolated environment per developer |
+| `agentic-engineering-workshop` (optional) | Delivery agenda, exercises, measurement approach, and customer-adaptation guidance |
 
-These are intended as sibling local repositories. The names and sample domain
-are independent of any particular customer or delivery.
+Sibling checkouts are convenient, not required. Local links assume the default
+folder names; use your actual fork paths if renamed. The workshop repository is
+not a setup prerequisite. The names and sample domain are fictional.
 
 ## Intended architecture
 
@@ -96,7 +105,7 @@ public website endpoints, or caching if introduced.
 
 Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) or
 a compatible newer SDK. First run the sibling CMS following its README, complete
-its one-time installation, and verify that products are published.
+its one-time local login prompt, and verify that products are published.
 
 In a CMS terminal, from `agentic-contoso-cms`:
 
@@ -149,7 +158,7 @@ scripts\Test-Website.ps1     Live CMS-to-website smoke checks
 ## Build and deploy with GitHub Actions
 
 `.github/workflows/build-deploy.yml` builds and publishes .NET 10 on every push
-and pull request. Only a successful push to `main` deploys the built artifact
+and pull request. Only a successful push or manual workflow run on `main` deploys the built artifact
 to Azure App Service through the `dev` environment. Pull requests never deploy.
 Azure login uses an OIDC deployment identity, not a stored publish profile.
 
@@ -158,8 +167,9 @@ and `infra/` Bicep provision **both** apps and their shared infrastructure.
 Keep this single infrastructure owner rather than provisioning duplicate plans
 from both repositories. Hosting remains optional; local development is unchanged.
 
-Initial provisioning, IAM bootstrap, and one-time CMS initialization are manual,
-reviewed operations. Subsequent CMS main deployments apply shared Bicep through
+Use the CMS fork's `infra/Initialize-Fork.ps1` and its runbook for initial
+provisioning, IAM, first CMS/website deployment and hardening. Do not run
+routine Actions before its Finalize stage. Subsequent CMS main deployments apply shared Bicep through
 its separate main-only `dev-infra` environment before deploying CMS code; this
 website's workflow remains app-only.
 The CMS setup script's `-ConfigureGitHub` option creates a `dev` environment
@@ -174,8 +184,9 @@ connection failure fails the smoke check rather than appearing as a healthy
 empty catalog. Deployments are serialized, but this basic setup does not offer
 zero downtime or automatic rollback.
 
-Both apps share one B2 App Service plan and the existing Application Insights
-component **`appi-contoso-dev-afee-cms`**, backed by one Log Analytics workspace.
+Both apps in an environment share one B2 plan, one Application Insights component
+and one Log Analytics workspace. Fork bootstrap generates their names; the
+upstream deployment's historical component is **`appi-contoso-dev-afee-cms`**.
 For debugging, open that component's **Failures**, **Transaction search**, or
 **Application Map**. Use `cloud_RoleName`/`AppRoleName` to distinguish apps.
 Website-to-CMS requests are correlated; follow an operation ID across both apps.
@@ -186,8 +197,7 @@ GitHub secrets are required with OIDC. CMS passwords and keys remain in Key Vaul
 
 ## Public sharing and licensing
 
-Intended for eventual public sharing through personal GitHub accounts. No remote
-or publication has been configured.
+These repositories are intended for public forking and fictional workshop data.
 
 - Use fictional data and original or appropriately licensed assets.
 - Do not include customer code, confidential architecture, identifiers,
