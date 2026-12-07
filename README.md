@@ -146,10 +146,43 @@ src\Contoso.Web\wwwroot\     Local CSS only; no external frontend dependencies
 scripts\Test-Website.ps1     Live CMS-to-website smoke checks
 ```
 
-Azure infrastructure will use Bicep in the planned `agentic-contoso-infra`
-repository, shared across separate facilitator-subscription deployments. Azure
-hosting is optional; the local workflow remains the baseline. Hosting services
-remain undecided.
+## Build and deploy with GitHub Actions
+
+`.github/workflows/build-deploy.yml` builds and publishes .NET 10 on every push
+and pull request. Only a successful push to `main` deploys the built artifact
+to Azure App Service through the `dev` environment. Pull requests never deploy.
+Azure login uses an OIDC deployment identity, not a stored publish profile.
+
+The [CMS repository's Azure setup instructions](../agentic-contoso-cms/README.md#one-time-azure-setup)
+and `infra/` Bicep provision **both** apps and their shared infrastructure.
+Keep this single infrastructure owner rather than provisioning duplicate plans
+from both repositories. Hosting remains optional; local development is unchanged.
+
+Initial provisioning, IAM bootstrap, and one-time CMS initialization are manual,
+reviewed operations. Subsequent CMS main deployments apply shared Bicep through
+its separate main-only `dev-infra` environment before deploying CMS code; this
+website's workflow remains app-only.
+The CMS setup script's `-ConfigureGitHub` option creates a `dev` environment
+restricted to `main` and sets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`,
+`AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP`, and `AZURE_WEBAPP_NAME` for each
+repository. Without that setup, a `main` deployment will fail, not create hosting.
+Use **this website's** deployment client ID and app name, not the CMS's.
+
+App Service supplies `Cms__BaseUrl` with the deployed CMS HTTPS address.
+Deploy the CMS before the website. The website deployment checks `/`, so a CMS
+connection failure fails the smoke check rather than appearing as a healthy
+empty catalog. Deployments are serialized, but this basic setup does not offer
+zero downtime or automatic rollback.
+
+Both apps share one B2 App Service plan and the existing Application Insights
+component **`appi-contoso-dev-afee-cms`**, backed by one Log Analytics workspace.
+For debugging, open that component's **Failures**, **Transaction search**, or
+**Application Map**. Use `cloud_RoleName`/`AppRoleName` to distinguish apps.
+Website-to-CMS requests are correlated; follow an operation ID across both apps.
+See the [CMS debugging queries](../agentic-contoso-cms/README.md#debugging-with-application-insights).
+Browser telemetry is disabled; local runs do not send telemetry.
+GitHub variables contain deployment identifiers and non-secret settings; no
+GitHub secrets are required with OIDC. CMS passwords and keys remain in Key Vault.
 
 ## Public sharing and licensing
 
